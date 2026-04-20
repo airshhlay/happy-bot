@@ -1,0 +1,12 @@
+services:
+ happy-bot:
+    image: ghcr.io/airshhlay/happy-bot:latest
+    platform: linux/arm64
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
