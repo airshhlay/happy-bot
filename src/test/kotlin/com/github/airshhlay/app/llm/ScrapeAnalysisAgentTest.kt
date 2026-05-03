@@ -1,9 +1,11 @@
 package com.github.airshhlay.app.llm
 
-import com.github.airshhlay.app.scrape.LiteralKind
-import com.github.airshhlay.app.scrape.Operator
-import com.github.airshhlay.app.scrape.Transform
-import com.github.airshhlay.app.scrape.Value
+import com.github.airshhlay.app.service.scrape.LiteralKind
+import com.github.airshhlay.app.service.scrape.Operator
+import com.github.airshhlay.app.service.scrape.Transform
+import com.github.airshhlay.app.service.scrape.Value
+import com.github.airshhlay.app.service.scrape.llm.LlmClient
+import com.github.airshhlay.app.service.scrape.llm.ScrapeAnalysisAgent
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import kotlin.test.assertEquals
@@ -16,7 +18,7 @@ class ScrapeAnalysisAgentTest {
     """.trimIndent()
 
     @Test
-    fun `parses canned Kimi response into AnalysisResult`() {
+    fun `parses canned LLM response into AnalysisResult`() {
         val cannedJson = """
             {
               "spec": {
@@ -36,8 +38,8 @@ class ScrapeAnalysisAgentTest {
               }
             }
         """.trimIndent()
-        val kimi = FakeKimiClient(cannedJson)
-        val agent = ScrapeAnalysisAgent(kimi, htmlFetcher = { _ -> rawHtml })
+        val llm = FakeLlmClient(cannedJson)
+        val agent = ScrapeAnalysisAgent(llm, htmlFetcher = { _ -> rawHtml })
 
         val result = agent.analyse("https://example.com/item", "price drops below 59.99")
 
@@ -50,23 +52,23 @@ class ScrapeAnalysisAgentTest {
     }
 
     @Test
-    fun `malformed Kimi JSON throws clear error`() {
-        val kimi = FakeKimiClient("{not valid json")
-        val agent = ScrapeAnalysisAgent(kimi, htmlFetcher = { _ -> rawHtml })
+    fun `malformed LLM JSON throws clear error`() {
+        val llm = FakeLlmClient("{not valid json")
+        val agent = ScrapeAnalysisAgent(llm, htmlFetcher = { _ -> rawHtml })
         val ex = assertThrows<IllegalArgumentException> {
             agent.analyse("https://example.com", "anything")
         }
-        assertTrue(ex.message!!.contains("Kimi"), "expected Kimi in message, got: ${ex.message}")
+        assertTrue(ex.message!!.contains("LLM"), "expected LLM in message, got: ${ex.message}")
     }
 
     @Test
-    fun `trims script and style from HTML before sending to Kimi`() {
+    fun `trims script and style from HTML before sending to LLM`() {
         val dirty = """
             <html><head><style>.x{color:red}</style></head>
             <body><script>alert(1)</script>
             <span class="price">59.99</span></body></html>
         """.trimIndent()
-        val kimi = FakeKimiClient(
+        val llm = FakeLlmClient(
             """
             {
               "spec": { "fields": {} },
@@ -78,15 +80,15 @@ class ScrapeAnalysisAgentTest {
             }
             """.trimIndent()
         )
-        val agent = ScrapeAnalysisAgent(kimi, htmlFetcher = { _ -> dirty })
+        val agent = ScrapeAnalysisAgent(llm, htmlFetcher = { _ -> dirty })
         agent.analyse("https://example.com", "whatever")
-        val sent = kimi.lastUserPrompt!!
+        val sent = llm.lastUserPrompt!!
         assertTrue(!sent.contains("<script"), "script not stripped: $sent")
         assertTrue(!sent.contains("<style"), "style not stripped: $sent")
         assertTrue(sent.contains("59.99"), "content missing: $sent")
     }
 
-    private class FakeKimiClient(private val response: String) : KimiClient {
+    private class FakeLlmClient(private val response: String) : LlmClient {
         var lastUserPrompt: String? = null
         override fun complete(systemPrompt: String, userPrompt: String): String {
             lastUserPrompt = userPrompt

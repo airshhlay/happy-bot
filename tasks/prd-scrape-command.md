@@ -47,6 +47,24 @@ This solves the problem of having to manually re-check product pages / arbitrary
 - [x] Unit test with a mocked `KimiClient` confirming a canned response parses into valid objects.
 - [x] Typecheck passes.
 
+### US-003a: Extract `LlmClient` interface and add Gemini implementation
+**Description:** As a developer, I want `ScrapeAnalysisAgent` to depend on a provider-agnostic `LlmClient` interface so we can swap between Kimi and Gemini via config. Gemini becomes the new default using the free tier.
+
+**Acceptance Criteria:**
+- [ ] Rename the existing `KimiClient` interface (in `app/llm/KimiClient.kt`) to a shared `LlmClient` interface with the same `complete(systemPrompt, userPrompt): String` signature. Move it to `app/llm/LlmClient.kt`.
+- [ ] Keep `OkHttpKimiClient` as an `LlmClient` implementation (unchanged request/response shape).
+- [ ] Add `OkHttpGeminiClient : LlmClient` in `app/llm/GeminiClient.kt` that calls the Google Generative Language REST API:
+  - Endpoint: `{baseUrl}/v1beta/models/{model}:generateContent?key={apiKey}` (base default `https://generativelanguage.googleapis.com`).
+  - Request body uses `contents` (role `user`) + `systemInstruction` + `generationConfig { temperature: 0, responseMimeType: "application/json" }`.
+  - Extracts the first candidate's `content.parts[0].text` and returns it.
+  - Non-2xx / missing text throws with a clear message (mirrors Kimi client error style).
+- [ ] `ScrapeAnalysisAgent` depends on `LlmClient` (not `KimiClient` directly). No behavioural change to the agent.
+- [ ] Provider selection: add `app.llm.provider` property (`gemini` | `kimi`, **default `gemini`**). A single `@Configuration` bean produces exactly one `LlmClient` based on this property, reading the appropriate env vars/model config. Only one provider is active at runtime.
+- [ ] Env additions: `GEMINI_API_KEY`, `GEMINI_API_BASE_URL` (optional, default above), `GEMINI_MODEL` (default `gemini-2.0-flash`). `application.properties` wires these under `app.llm.gemini.*`.
+- [ ] `application.properties` sets `app.llm.provider=gemini` as the default so the app runs against Gemini out of the box.
+- [ ] Unit test: mocked `LlmClient` returning a canned JSON string still parses into valid `ScrapeSpec` + `TriggerCondition` via `ScrapeAnalysisAgent` (existing Kimi-oriented test renamed/generalised; no separate Gemini unit test per scope decision).
+- [ ] `./gradlew build` passes; existing Kimi test still green.
+
 ### US-004: `/scrape` Telegram command handler
 **Description:** As the allowlisted user, I want to send `/scrape <name> <url> <trigger>` and get confirmation that the job is registered.
 
@@ -72,11 +90,11 @@ This solves the problem of having to manually re-check product pages / arbitrary
 **Description:** As a developer, I need to evaluate a `TriggerCondition` against a scraped field map.
 
 **Acceptance Criteria:**
-- [ ] `TriggerEvaluator.evaluate(cond, fields): Boolean`.
-- [ ] Resolves `FieldRef` via the field map; `Literal` by its declared kind.
-- [ ] Numeric comparisons require both sides to resolve to Double; string `EQ` works on strings; mixed-type comparison throws `TriggerEvaluationException`.
-- [ ] Unit tests for all five operators, FieldRef vs Literal on either side, and a type-mismatch case.
-- [ ] Typecheck passes.
+- [x] `TriggerEvaluator.evaluate(cond, fields): Boolean`.
+- [x] Resolves `FieldRef` via the field map; `Literal` by its declared kind.
+- [x] Numeric comparisons require both sides to resolve to Double; string `EQ` works on strings; mixed-type comparison throws `TriggerEvaluationException`.
+- [x] Unit tests for all five operators, FieldRef vs Literal on either side, and a type-mismatch case.
+- [x] Typecheck passes.
 
 ### US-007: Daily scheduled run
 **Description:** As the user, I want all active scrape targets checked once per day automatically.
@@ -122,6 +140,8 @@ This solves the problem of having to manually re-check product pages / arbitrary
 - FR-7: On trigger match, send the formatted notification specified in US-008 to the allowlisted user.
 - FR-8: On any failure, send the formatted failure notification specified in US-009 and continue.
 - FR-9: The daily job must not call the LLM for any stored target.
+- FR-10: The app must support swapping LLM providers (Kimi or Gemini) via the `app.llm.provider` property without code changes. Default is `gemini`. Exactly one provider is active per runtime.
+- FR-11: `ScrapeAnalysisAgent` must depend on a provider-agnostic `LlmClient` interface; no direct references to Kimi- or Gemini-specific types outside `app/llm/`.
 
 ## 5. Non-Goals (Out of Scope)
 
@@ -135,18 +155,21 @@ This solves the problem of having to manually re-check product pages / arbitrary
 
 ## 6. Technical Considerations
 
-- **Kimi client:** OkHttp + Jackson. Base URL + key from env (`KIMI_API_BASE_URL`, `KIMI_API_KEY`) loaded via existing `.env` import.
+- **LLM clients:** OkHttp + Jackson. Shared `LlmClient` interface in `app/llm/`; `OkHttpKimiClient` and `OkHttpGeminiClient` implementations. Base URL + key from env loaded via existing `.env` import.
+  - Kimi: `KIMI_API_BASE_URL`, `KIMI_API_KEY`, `KIMI_MODEL`.
+  - Gemini: `GEMINI_API_BASE_URL` (default `https://generativelanguage.googleapis.com`), `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-2.0-flash`, free tier).
+  - Provider selected by `app.llm.provider` (default `gemini`).
 - **HTML analysis for LLM:** Trim DOM before sending — strip `<script>`, `<style>`, comments; cap size (e.g., 60 KB) to control token usage.
 - **Jsoup** is the single fetch/parse library for both analysis-time DOM trimming and daily execution.
 - **Concurrency:** sequential loop (per user decision 3B). Use the existing Spring task scheduler.
 - **Timezone:** cron runs in Asia/Singapore; configure via `spring.task.scheduling` or an explicit `ZoneId` on the `@Scheduled` bean wrapper.
 - **Module layout:**
-  - `app/llm/KimiClient.kt`, `app/llm/ScrapeAnalysisAgent.kt`
+  - `app/llm/LlmClient.kt` (interface), `app/llm/KimiClient.kt`, `app/llm/GeminiClient.kt`, `app/llm/ScrapeAnalysisAgent.kt`
   - `app/scrape/ScrapeRunner.kt`, `app/scrape/TriggerEvaluator.kt`, `app/scrape/ScrapeSpec.kt`, `app/scrape/TriggerCondition.kt`, `app/scrape/DailyScrapeJob.kt`
   - `app/repository/ScrapeTargetRepository.kt`, `app/repository/ScrapeTarget.kt`
   - `app/telegram/commands/ScrapeCommand.kt` (called from existing `MessageHandler`)
 - **Dependencies to add:** `org.jsoup:jsoup`, `com.fasterxml.jackson.module:jackson-module-kotlin` (if not already transitive).
-- **Env additions:** `KIMI_API_KEY`, `KIMI_API_BASE_URL`, optional `APP_SCRAPE_CRON`.
+- **Env additions:** `KIMI_API_KEY`, `KIMI_API_BASE_URL`, `GEMINI_API_KEY`, optional `GEMINI_API_BASE_URL`, `GEMINI_MODEL`, `APP_SCRAPE_CRON`, `APP_LLM_PROVIDER` (default `gemini`).
 
 ## 7. Success Metrics
 

@@ -1,8 +1,17 @@
 package com.github.airshhlay.app.config
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import okhttp3.OkHttpClient
 import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.core.task.TaskExecutor
 import org.springframework.scheduling.annotation.EnableScheduling
+import java.util.concurrent.TimeUnit
 
 @EnableScheduling
 @Configuration
@@ -14,3 +23,14 @@ data class TelegramProperties(
     val botToken: String = "",
     val ash: Long = 0
 )
+
+@Configuration
+class HttpClientConfig {
+    @Bean
+    fun okHttpClient(): OkHttpClient {
+        return OkHttpClient.Builder()
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+}

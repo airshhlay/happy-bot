@@ -28,6 +28,7 @@ dependencies {
     // Spring Boot
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-data-jdbc")
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
 
     // SQLite
     runtimeOnly("org.xerial:sqlite-jdbc")
@@ -35,11 +36,17 @@ dependencies {
     // HTTP client for VA API
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
+    // Retrofit for Telegram bot
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+
     // HTML parsing for scrape analysis + execution
     implementation("org.jsoup:jsoup:1.18.1")
 
     // Telegram bot
     implementation("io.github.kotlin-telegram-bot.kotlin-telegram-bot:telegram:6.2.0")
+
+    // Coroutines (transitive via telegram lib; declare explicitly for compile access)
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core")
 
     // Test
     testImplementation("org.springframework.boot:spring-boot-starter-test")
