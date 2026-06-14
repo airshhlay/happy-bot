@@ -32,6 +32,8 @@ class QuotesHandler(
         const val DELETE_QUOTE_COMMAND = "delete_quote"
 
         const val SNIPPET_MAX = 120
+
+        const val GROUP_ONLY_MSG = "Quotes only works in group chats — add me to a group and try there."
     }
 
     fun registerCommands(dispatcher: Dispatcher) {
@@ -46,9 +48,17 @@ class QuotesHandler(
     fun isChatAllowed(chatId: Long): Boolean =
         telegramProperties.allowedChatIds.isEmpty() || chatId in telegramProperties.allowedChatIds
 
+    /**
+     * Quotes is STRICTLY group-only — DMs/private chats are never served. Telegram chat types are
+     * "private", "group", "supergroup", "channel"; only the two group types qualify.
+     */
+    fun isGroupChat(message: Message): Boolean =
+        message.chat.type == "group" || message.chat.type == "supergroup"
+
     fun handleAdd(message: Message, bot: BotGateway) {
         try {
             val chatId = message.chat.id
+            if (!isGroupChat(message)) { bot.sendMessage(chatId, GROUP_ONLY_MSG); return }
             if (!isChatAllowed(chatId)) return
 
             val replied = message.replyToMessage?.let { r ->
@@ -82,6 +92,7 @@ class QuotesHandler(
     fun handleRandom(message: Message, bot: BotGateway) {
         try {
             val chatId = message.chat.id
+            if (!isGroupChat(message)) { bot.sendMessage(chatId, GROUP_ONLY_MSG); return }
             if (!isChatAllowed(chatId)) return
 
             val quote = service.randomQuote(chatId)
@@ -99,6 +110,7 @@ class QuotesHandler(
     fun handleBrowse(message: Message, bot: BotGateway) {
         try {
             val chatId = message.chat.id
+            if (!isGroupChat(message)) { bot.sendMessage(chatId, GROUP_ONLY_MSG); return }
             if (!isChatAllowed(chatId)) return
 
             val page = service.page(chatId, 0)
@@ -119,6 +131,7 @@ class QuotesHandler(
      */
     fun handleDeleteGag(message: Message, bot: BotGateway) {
         val chatId = message.chat.id
+        if (!isGroupChat(message)) { bot.sendMessage(chatId, GROUP_ONLY_MSG); return }
         if (!isChatAllowed(chatId)) return
         logger.info("delete_quote gag invoked chatId={}", chatId)
         bot.sendMessage(chatId, "Sorry — no quote can ever be deleted. They're forever. 🪦")
@@ -129,6 +142,7 @@ class QuotesHandler(
             val parsed = QuoteCallback.parse(callbackQuery.data) ?: return
             val card = callbackQuery.message ?: return
             val chatId = card.chat.id
+            if (!isGroupChat(card)) return
             if (!isChatAllowed(chatId)) return
 
             when (parsed) {

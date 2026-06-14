@@ -15,8 +15,9 @@ Extends the existing `happy-bot` app — no new process.
 ### Key behavioural decision — group vs. single-user allowlist
 The current bot hard-filters every interaction to `telegram.ash` (`TelegramProperties.ash`). Quotes is inherently **multi-user in a group** ("reply to a message by other users", "send it to the group"). So:
 
-- Quote commands must **not** be ash-only. Gate them on **chat membership / allowed chat id(s)** instead of user id.
-- Add `telegram.allowed-chat-ids: List<Long>` (or reuse a single `telegram.group-id`) to `TelegramProperties`. Default empty = allow current chat. Keep `ash` for admin-only things (none here yet).
+- **Strictly group-only: DMs/private chats are never served.** Every command and callback first checks `chat.type ∈ {group, supergroup}`; private chats get a one-line "group chats only" notice and nothing else runs.
+- Quote commands must **not** be ash-only. Gate them on **chat type (group)** + an optional **allowed chat id(s)** allowlist, not user id.
+- Add `telegram.allowed-chat-ids: List<Long>` (or reuse a single `telegram.group-id`) to `TelegramProperties`. Default empty = any *group* chat. Keep `ash` for admin-only things (none here yet).
 - This is the one cross-cutting change to existing code; everything else is additive.
 
 ## 2. "Forward" semantics

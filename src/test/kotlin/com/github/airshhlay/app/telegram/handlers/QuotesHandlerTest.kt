@@ -179,6 +179,26 @@ class QuotesHandlerTest {
         assertTrue(bot.messages.isEmpty(), "blocked chat gets no reply")
     }
 
+    @Test
+    fun `add_quote in a DM is rejected with group-only notice and saves nothing`() {
+        val dm = Message(messageId = 100L, from = user(1L), date = 0, chat = Chat(id = 1L, type = "private"),
+            replyToMessage = repliedMsg())
+        val bot = RecordingBot()
+        handler.handleAdd(dm, bot)
+        assertEquals(0, repo.count().toInt())
+        assertTrue(bot.messages.single().second.contains("group chats"))
+    }
+
+    @Test
+    fun `quote in a DM does not forward`() {
+        seed(messageId = 42L)
+        val dm = Message(messageId = 100L, from = user(1L), date = 0, chat = Chat(id = 1L, type = "private"))
+        val bot = RecordingBot()
+        handler.handleRandom(dm, bot)
+        assertTrue(bot.forwards.isEmpty(), "DMs must never forward quotes")
+        assertTrue(bot.messages.single().second.contains("group chats"))
+    }
+
     // --- helpers ---
 
     private fun seed(messageId: Long): Long {
