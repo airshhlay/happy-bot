@@ -28,6 +28,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_class_bookings_external_id
 CREATE UNIQUE INDEX IF NOT EXISTS idx_class_bookings_site_time_date
     ON class_bookings (site_id, class_date, class_time);
 
+CREATE TABLE IF NOT EXISTS quotes (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id         INTEGER NOT NULL,        -- group the quote belongs to (from_chat_id)
+    message_id      INTEGER NOT NULL,        -- original message id, used to re-forward
+    author_id       INTEGER,                 -- original author user id
+    author_name     TEXT,                    -- display name snapshot (for previews)
+    text_content    TEXT,                    -- snapshot of text/caption (preview + fallback)
+    added_by_id     INTEGER NOT NULL,        -- who ran /add_quote
+    created_at      TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_quotes_chat_msg ON quotes (chat_id, message_id);
+
 CREATE TABLE IF NOT EXISTS class_schedules (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     site_id TEXT NOT NULL,

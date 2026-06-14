@@ -1,6 +1,7 @@
 package com.github.airshhlay.app.telegram
 
 import com.github.airshhlay.app.config.TelegramProperties
+import com.github.airshhlay.app.telegram.handlers.QuotesHandler
 import com.github.kotlintelegrambot.Bot
 import com.github.kotlintelegrambot.bot
 import com.github.kotlintelegrambot.dispatch
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service
 @Service
 class TelegramBotService(
     private val telegramProperties: TelegramProperties,
+    private val quotesHandler: QuotesHandler,
 ) {
     private lateinit var bot: Bot
     private val logger = LoggerFactory.getLogger(javaClass)
@@ -23,7 +25,7 @@ class TelegramBotService(
         bot = bot {
             token = telegramProperties.botToken
             dispatch {
-                // Command handlers are registered here, e.g. quotesHandler.registerCommands(this)
+                quotesHandler.registerCommands(this)
             }
         }
     }

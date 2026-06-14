@@ -21,7 +21,12 @@ class AppConfig
 @ConfigurationProperties(prefix = "telegram")
 data class TelegramProperties(
     val botToken: String = "",
-    val ash: Long = 0
+    val ash: Long = 0,
+    /**
+     * Chat allowlist for multi-user features (e.g. Quotes). Empty (the default) means allow the
+     * current chat / any chat. `ash` stays for admin-only single-user features.
+     */
+    val allowedChatIds: List<Long> = emptyList(),
 )
 
 @Configuration
