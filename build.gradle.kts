@@ -39,9 +39,6 @@ dependencies {
     // Retrofit for Telegram bot
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
 
-    // HTML parsing for scrape analysis + execution
-    implementation("org.jsoup:jsoup:1.18.1")
-
     // Telegram bot
     implementation("io.github.kotlin-telegram-bot.kotlin-telegram-bot:telegram:6.2.0")
 
