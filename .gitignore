@@ -41,3 +41,6 @@ out/
 
 .env
 .claude
+
+### Git worktrees (kept inside the repo for convenience)
+/worktrees/
