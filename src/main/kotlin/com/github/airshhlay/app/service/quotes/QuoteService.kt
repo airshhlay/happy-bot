@@ -45,16 +45,10 @@ data class QuotePage(
 @Component
 class QuoteService(
     private val quotes: QuoteRepository,
+    /** Clock seam for tests; defaults to wall-clock time. Optional so Spring uses the default. */
+    private val clock: () -> Instant = Instant::now,
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
-
-    /** Clock seam for tests; defaults to wall-clock time. */
-    private var clock: () -> Instant = Instant::now
-
-    /** Test-only constructor allowing a fixed clock. */
-    constructor(quotes: QuoteRepository, clock: () -> Instant) : this(quotes) {
-        this.clock = clock
-    }
 
     /**
      * Upsert-by-(chatId, messageId): re-quoting the same message is a no-op that reports

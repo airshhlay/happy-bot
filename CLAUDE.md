@@ -23,7 +23,8 @@ A personal Telegram helper bot for Ashleigh. Kotlin + Spring Boot 4 app that pol
 ## Config
 Env vars (via `.env`, imported by `spring.config.import`):
 - `TELEGRAM_BOT_TOKEN` — bot token from BotFather
-- `TELEGRAM_USER_ID` — the only user id the bot responds to
+- `TELEGRAM_USER_ID` — the only user id the bot responds to (single-user/admin features)
+- `TELEGRAM_ALLOWED_CHAT_IDS` — comma-separated group chat ids the Quotes module is allowed in. Empty (default) = any group chat.
 
 ## Run
 - Local: `./gradlew bootRun`
@@ -44,3 +45,9 @@ Env vars (via `.env`, imported by `spring.config.import`):
 - Currently replies "hello" to any text; real handlers go in `MessageHandler.respondToAshleigh`.
 - `SentimentAnalysis.kt` is an empty placeholder for a planned feature.
 - Deployment target is a Raspberry Pi (arm64 image in compose).
+
+### Quotes module
+- Commands: `/add_quote` (reply to a human's message to save it), `/quote` (forward a random saved quote), `/quotes` (paginated inline-keyboard browser), `/delete_quote` (intentional gag — never deletes anything; quotes are forever).
+- **Group-only by design**: private chats get a "group chats only" notice and nothing runs. Gated on chat type + the `telegram.allowed-chat-ids` allowlist, *not* `telegram.ash`.
+- **BotFather privacy mode must be DISABLED** (`/setprivacy` → Disable) so the bot can see the replied-to message in groups. Without this, `/add_quote` has no reply context.
+- Quotes are re-forwarded from the stored `(chat_id, message_id)`, so the original message must still exist; if it was deleted the bot falls back to the stored text snapshot.
